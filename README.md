@@ -12,8 +12,6 @@ Ubuntu is closer to the dev environment.
 ## Tags
 
 - [`py2-ubuntu-22.04`, (*py2/ubuntu/22.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py2/ubuntu/22.04/Dockerfile)
-- [`py3-ubuntu-20.04`, (*py3/ubuntu/20.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/20.04/Dockerfile)
-- [`py3-ubuntu-22.04`, (*py3/ubuntu/22.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/22.04/Dockerfile)
 - [`py3-ubuntu-24.04`, (*py3/ubuntu/24.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/24.04/Dockerfile)
 - [`py3-ubuntu-26.04`, (*py3/ubuntu/26.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04/Dockerfile)
 - [`py3-ubuntu-26.04-uv`, (*py3/ubuntu/26.04-uv/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04-uv/Dockerfile)
