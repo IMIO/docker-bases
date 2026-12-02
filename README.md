@@ -15,6 +15,8 @@ Ubuntu is closer to the dev environment.
 - [`py3-ubuntu-20.04`, (*py3/ubuntu/20.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/20.04/Dockerfile)
 - [`py3-ubuntu-22.04`, (*py3/ubuntu/22.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/22.04/Dockerfile)
 - [`py3-ubuntu-24.04`, (*py3/ubuntu/24.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/24.04/Dockerfile)
+- [`py3-ubuntu-26.04`, (*py3/ubuntu/26.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04/Dockerfile)
+- [`py3-ubuntu-26.04-uv`, (*py3/ubuntu/26.04-uv/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04-uv/Dockerfile)
 
 ## Images
 In this section, we explain what is on your base images
@@ -41,6 +43,9 @@ We preinstall some tools on image
 - iproute2
 - tzdata
 - vim
+
+### uv variant
+Tags ending with `-uv` are the matching base image plus [uv](https://docs.astral.sh/uv/) (`uv` and `uvx` in `/usr/local/bin`).
 
 ## Tests
 Into a folder (example py3/ubuntu/24.04/) we add a docker-compose.test.yml file used to run tests.
