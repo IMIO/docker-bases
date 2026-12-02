@@ -18,6 +18,18 @@ Ubuntu is closer to the dev environment.
 - [`py3-ubuntu-26.04`, (*py3/ubuntu/26.04/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04/Dockerfile)
 - [`py3-ubuntu-26.04-uv`, (*py3/ubuntu/26.04-uv/Dockerfile*)](https://github.com/imio/docker-bases/blob/master/py3/ubuntu/26.04-uv/Dockerfile)
 
+## CI
+`.github/workflows/build-push-notify.yml` discovers the images from the directory tree, so adding an image is just adding a directory with a `Dockerfile`. The image and tag come from the path:
+
+| Layout | Image |
+| --- | --- |
+| `actions-runner/<…>/` | `common/actions-runner-<…>:latest` (e.g. `actions-runner/plone/py2/` → `common/actions-runner-plone-py2:latest`) |
+| `<py>/<os>/<version>/` | `common/base:<py>-<os>-<version>` (e.g. `py3/ubuntu/26.04-uv/` → `common/base:py3-ubuntu-26.04-uv`) |
+
+An image built `FROM harbor.imio.be/common/…` (an image of this repo) is built after its base, and rebuilt whenever its base is. Only one such level is supported.
+
+A push to `master` builds only the directories it touched. The weekly run, a manual dispatch and any change under `.github/workflows/` build everything.
+
 ## Images
 In this section, we explain what is on your base images
 

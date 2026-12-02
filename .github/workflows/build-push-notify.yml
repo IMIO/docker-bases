@@ -6,181 +6,185 @@ on:
   schedule:
     - cron: '0 15 * * 6' # Weekly on Saturdays at 15:00
 
-env:
-  IMAGE_NAME: common/base
+permissions:
+  contents: read
+
+# A scheduled run and a push run both resolve to refs/heads/master, so they
+# queue instead of racing. Never cancel in flight: aborting a docker push can
+# leave a partial manifest in Harbor.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  actions-runner-base:
+  # Derives the build matrices from the directory tree, so adding an image is
+  # just adding a directory. Image and tag follow the layout convention:
+  #   actions-runner/<a>[/<b>]  -> common/actions-runner-<a>[-<b>]:latest
+  #                                (actions-runner/plone/py2 -> common/actions-runner-plone-py2:latest)
+  #   <py>/<os>/<version>       -> common/base:<py>-<os>-<version>
+  #                                (py3/ubuntu/26.04-uv -> common/base:py3-ubuntu-26.04-uv)
+  # An image whose Dockerfile is built FROM an image of this repo is "dependent":
+  # it is built after the others, and rebuilt whenever its base is.
+  discover:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      independent: ${{ steps.set.outputs.independent }}
+      dependent: ${{ steps.set.outputs.dependent }}
+      all: ${{ steps.set.outputs.all }}
     steps:
-      - name: Build push actions-runner-base and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
+      - uses: actions/checkout@v4
         with:
-          IMAGE_NAME: common/actions-runner-base
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/common/actions-runner-base:latest
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: actions-runner/base
-          DOCKERFILE: actions-runner/base/Dockerfile
-  actions-runner-django:
-    runs-on: ubuntu-latest
-    needs: actions-runner-base
-    steps:
-      - name: Build push actions-runner-base and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: common/actions-runner-django
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/common/actions-runner-django:latest
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: actions-runner/django
-          DOCKERFILE: actions-runner/django/Dockerfile
-  actions-runner-plone-py2:
-    runs-on: ubuntu-latest
-    needs: actions-runner-base
-    steps:
-      - name: Build push actions-runner-base and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: common/actions-runner-plone-py2
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/common/actions-runner-plone-py2:latest
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: actions-runner/plone/py2
-          DOCKERFILE: actions-runner/plone/py2/Dockerfile
-  actions-runner-plone-py3:
-    runs-on: ubuntu-latest
-    needs: actions-runner-base
-    steps:
-      - name: Build push actions-runner-base and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: common/actions-runner-plone-py3
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/common/actions-runner-plone-py3:latest
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: actions-runner/plone/py3
-          DOCKERFILE: actions-runner/plone/py3/Dockerfile
-  py2-ubuntu-20_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py2-ubuntu-20.04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py2-ubuntu-20.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py2/ubuntu/20.04
-          DOCKERFILE: py2/ubuntu/20.04/Dockerfile
-  py2-ubuntu-22_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py2-ubuntu-22.04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py2-ubuntu-22.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py2/ubuntu/22.04
-          DOCKERFILE: py2/ubuntu/22.04/Dockerfile
+          fetch-depth: 0 # git diff below needs the pushed range
 
-  py3-ubuntu-20_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py3-ubuntu-20_04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py3-ubuntu-20.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py3/ubuntu/20.04
-          DOCKERFILE: py3/ubuntu/20.04/Dockerfile
+      - name: Build matrices
+        id: set
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
 
-  py3-ubuntu-22_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py3-ubuntu-22_04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py3-ubuntu-22.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py3/ubuntu/22.04
-          DOCKERFILE: py3/ubuntu/22.04/Dockerfile
+          # schedule / workflow_dispatch / new branch / force-push: build everything.
+          if [ "$EVENT" != "push" ] || [ -z "$BEFORE" ] \
+             || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            CHANGED=__ALL__
+          else
+            CHANGED=$(git diff --name-only "$BEFORE" "$SHA")
+            # a workflow change must be revalidated against the whole fleet
+            if printf '%s\n' "$CHANGED" | grep -q '^\.github/workflows/'; then
+              CHANGED=__ALL__
+            fi
+          fi
 
-  py3-ubuntu-24_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py3-ubuntu-24_04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py3-ubuntu-24.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py3/ubuntu/24.04
-          DOCKERFILE: py3/ubuntu/24.04/Dockerfile
+          changed() {
+            [ "$CHANGED" = __ALL__ ] || printf '%s\n' "$CHANGED" | grep -q "^$1/"
+          }
 
-  py3-ubuntu-26_04:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Build push py3-ubuntu-26_04 and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
-        with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py3-ubuntu-26.04
-          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
-          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
-          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
-          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py3/ubuntu/26.04
-          DOCKERFILE: py3/ubuntu/26.04/Dockerfile
+          mapfile -t CONTEXTS < <(find . -mindepth 2 -name Dockerfile -printf '%h\n' | sed 's|^\./||' | sort -V)
 
-  py3-ubuntu-26_04-uv:
+          declare -A IMAGE TAG CTX_OF
+          for ctx in "${CONTEXTS[@]}"; do
+            name=${ctx//\//-}
+            case $ctx in
+              actions-runner/*) IMAGE[$ctx]=common/$name; TAG[$ctx]=latest ;;
+              *)                IMAGE[$ctx]=common/base;  TAG[$ctx]=$name ;;
+            esac
+            CTX_OF[${IMAGE[$ctx]}:${TAG[$ctx]}]=$ctx
+          done
+
+          # Context of the image this one is built FROM; empty when external.
+          base_of() {
+            local from
+            from=$(awk 'toupper($1) == "FROM" { print $2; exit }' "$1/Dockerfile")
+            echo "${CTX_OF[${from#harbor.imio.be/}]:-}"
+          }
+
+          independent="" dependent="" all=""
+          for ctx in "${CONTEXTS[@]}"; do
+            entry="{\"image\":\"${IMAGE[$ctx]}\",\"tag\":\"${TAG[$ctx]}\",\"context\":\"$ctx\"}"
+            base=$(base_of "$ctx")
+            if [ -z "$base" ]; then
+              if changed "$ctx"; then
+                independent="$independent${independent:+,}$entry"
+                all="$all${all:+,}$entry"
+              fi
+            else
+              if [ -n "$(base_of "$base")" ]; then
+                echo "::error::$ctx is built FROM $base, which is itself built FROM an image of this repo; only one level is supported"
+                exit 1
+              fi
+              if changed "$ctx" || changed "$base"; then
+                dependent="$dependent${dependent:+,}$entry"
+                all="$all${all:+,}$entry"
+              fi
+            fi
+          done
+
+          {
+            echo "independent=[$independent]"
+            echo "dependent=[$dependent]"
+            echo "all=[$all]"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Independent: [$independent]"
+          echo "Dependent: [$dependent]"
+
+  build:
+    needs: discover
+    if: needs.discover.outputs.independent != '[]'
     runs-on: ubuntu-latest
-    needs: py3-ubuntu-26_04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.independent) }}
     steps:
-      - name: Build push py3-ubuntu-26_04-uv and notify
-        uses: IMIO/gha/build-push-notify@v3.9.3
+      - name: Build, push and notify for ${{ matrix.image }}:${{ matrix.tag }}
+        uses: IMIO/gha/build-push-notify@v8.2.0
         with:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_NAME: ${{ matrix.image }}
           IMAGE_TAGS: |
-            ${{ secrets.HARBOR_URL }}/${{ env.IMAGE_NAME }}:py3-ubuntu-26.04-uv
+            ${{ secrets.HARBOR_URL }}/${{ matrix.image }}:${{ matrix.tag }}
           REGISTRY_URL: ${{ secrets.HARBOR_URL }}
           REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
           REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
           MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
-          CONTEXT: py3/ubuntu/26.04-uv
-          DOCKERFILE: py3/ubuntu/26.04-uv/Dockerfile
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.context }}/Dockerfile
+
+  # Runs even when `build` was skipped or one of its legs failed: otherwise an
+  # unrelated broken image would hold back every dependent one. A dependent
+  # whose own base failed is rebuilt on the base's previous tag; that failure
+  # is still reported by its own `build` leg.
+  build-dependent:
+    needs: [ discover, build ]
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.dependent != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.dependent) }}
+    steps:
+      - name: Build, push and notify for ${{ matrix.image }}:${{ matrix.tag }}
+        uses: IMIO/gha/build-push-notify@v8.2.0
+        with:
+          IMAGE_NAME: ${{ matrix.image }}
+          IMAGE_TAGS: |
+            ${{ secrets.HARBOR_URL }}/${{ matrix.image }}:${{ matrix.tag }}
+          REGISTRY_URL: ${{ secrets.HARBOR_URL }}
+          REGISTRY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
+          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.context }}/Dockerfile
+
+  # Report-only on purpose: the weekly rebuild exists to absorb upstream fixes,
+  # so a blocking scan would fail the very run meant to carry the fix and leave
+  # consumers on an older, no-less-vulnerable tag.
+  scan:
+    needs: [ discover, build, build-dependent ]
+    if: ${{ !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.all != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # SARIF upload to Code Scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.all) }}
+    steps:
+      - name: Scan ${{ matrix.image }}:${{ matrix.tag }}
+        uses: IMIO/gha/trivy-scan-notify@v8.2.0
+        with:
+          SCAN_TYPE: image
+          IMAGE_REF: ${{ secrets.HARBOR_URL }}/${{ matrix.image }}:${{ matrix.tag }}
+          TRIVY_USERNAME: ${{ secrets.COMMON_HARBOR_USERNAME }}
+          TRIVY_PASSWORD: ${{ secrets.COMMON_HARBOR_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MATTERMOST_WEBHOOK_URL: ${{ secrets.COMMON_MATTERMOST_WEBHOOK_URL }}
+          FAIL_ON_SEVERITIES: '' # report-only
